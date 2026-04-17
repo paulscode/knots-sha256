@@ -1336,7 +1336,9 @@ bool AppInitParameterInteraction(const ArgsManager& args)
     g_datacarrier_dropped_items = args.GetBoolArg("-datacarrierdroppeditems", DEFAULT_DATACARRIER_DROPPED_ITEMS);
     g_fake_output_text = args.GetBoolArg("-fakeoutputtext", DEFAULT_FAKE_OUTPUT_TEXT);
 
-    g_script_size_policy_limit = args.GetIntArg("-maxscriptsize", g_script_size_policy_limit);
+    if (auto err = args.AssignIntArgToVar("maxscriptsize", g_script_size_policy_limit); !err) {
+        return InitError(util::ErrorString(err));
+    }
 
     g_reject_dead_branches = args.GetBoolArg("-rejectdeadbranches", g_reject_dead_branches);
 
