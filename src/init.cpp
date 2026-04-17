@@ -1346,7 +1346,9 @@ bool AppInitParameterInteraction(const ArgsManager& args)
         return InitError(util::ErrorString(err));
     }
     g_datacarrier_unproven_pubkeys = args.GetBoolArg("-datacarrierunprovenkeys", DEFAULT_DATACARRIER_UNPROVEN_PUBKEYS);
-    nBytesPerSigOpStrict = args.GetIntArg("-bytespersigopstrict", nBytesPerSigOpStrict);
+    if (auto err = args.AssignIntArgToVar("bytespersigopstrict", nBytesPerSigOpStrict); !err) {
+        return InitError(util::ErrorString(err));
+    }
 
     if (!g_wallet_init_interface.ParameterInteraction()) return false;
 
