@@ -397,6 +397,7 @@ BASE_SCRIPTS = [
     'mempool_datacarrier.py',
     'mempool_datacarriercost_mining.py',
     'mempool_datacarrier_ln_taproot_revoke.py',
+    'mempool_datacarrier_verified_keys.py',
     'feature_coinstatsindex.py',
     'feature_coinstatsindex_compatibility.py',
     'wallet_orphanedreward.py',
