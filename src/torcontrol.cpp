@@ -856,6 +856,18 @@ void TorController::disconnected_cb(TorControlConnection& _conn)
     _conn.Disconnect();
     m_current_tor_control_center = m_connect_tor_control_center;
     m_try_exec = true;  // if this fails
+#ifdef ENABLE_TOR_SUBPROCESS
+    if (m_process) {
+        try {
+            m_process->kill();
+            m_process->wait();
+        } catch (...) {
+            // ignore any exceptions
+        }
+        delete m_process;
+        m_process = nullptr;
+    }
+#endif
 
     m_interrupt.sleep_for(std::chrono::duration_cast<std::chrono::milliseconds>(m_reconnect_timeout));
     m_reconnect_timeout = std::min(m_reconnect_timeout * RECONNECT_TIMEOUT_EXP, RECONNECT_TIMEOUT_MAX);
