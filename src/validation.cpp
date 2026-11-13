@@ -701,6 +701,9 @@ private:
         std::vector<VerifiedKeys> m_verified_keys;
         /** PreChecks' per-output data figures (DataOutputBytes), reused by the datacarrier recount. */
         std::vector<size_t> m_data_outputs;
+        /** Per-input result of the pre-script static datacarrier count, so the post-script recount can
+         *  reuse each input's dead-branch count and recompute only its unproven-pubkey part. */
+        std::vector<DatacarrierInputCache> m_carrier_cache;
     };
 
     static inline bool MaybeReject_(TxValidationResult reason, const std::string& reason_str, const std::string& debug_msg, const ignore_rejects_type& ignore_rejects, TxValidationState& state) {
@@ -1052,7 +1055,7 @@ bool MemPoolAccept::PreChecks(ATMPArgs& args, Workspace& ws)
     }
     ws.m_data_outputs = data_outputs;
     if (m_pool.m_opts.datacarrier_fullcount || !m_pool.m_opts.accept_non_std_datacarrier) {
-        const auto dcb = DatacarrierBytes(tx, m_view, data_outputs);
+        const auto dcb = DatacarrierBytes(tx, m_view, data_outputs, /*verified_keys=*/nullptr, &ws.m_carrier_cache);
         if (dcb.second > 0 && !(m_pool.m_opts.accept_non_std_datacarrier || args.m_ignore_rejects.count("txn-datacarrier-nonstandard"))) {
             return state.Invalid(TxValidationResult::TX_NOT_STANDARD, "txn-datacarrier-nonstandard");
         }
@@ -1450,7 +1453,7 @@ bool MemPoolAccept::PolicyScriptChecks(const ATMPArgs& args, Workspace& ws)
     // its set, and an input that verified no key is recounted with an empty one. Only a result without
     // one set per input would be no observation, and the static count would stand.
     if (recount && ws.m_verified_keys.size() == tx.vin.size()) {
-        const auto dcb = DatacarrierBytes(tx, m_view, ws.m_data_outputs, &ws.m_verified_keys);
+        const auto dcb = DatacarrierBytes(tx, m_view, ws.m_data_outputs, &ws.m_verified_keys, &ws.m_carrier_cache);
         if (dcb.first + dcb.second > m_pool.m_opts.max_datacarrier_bytes.value_or(0)) {
             return state.Invalid(TxValidationResult::TX_NOT_STANDARD, "txn-datacarrier-exceeded");
         }

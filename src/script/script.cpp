@@ -1194,8 +1194,11 @@ bool IsLnTaprootRevokeLeaf(const CScript& script, const CScriptWitness& witness)
     return std::equal(script.begin(), script.end(), leaf.begin(), leaf.end());
 }
 
-std::pair<size_t, size_t> CScript::DatacarrierBytes(const size_t remaining_outputs, const CScriptWitness* witness, const bool dead_branches, const VerifiedKeys* verified_keys) const
+std::pair<size_t, size_t> CScript::DatacarrierBytes(const size_t remaining_outputs, const CScriptWitness* witness, const bool dead_branches, const VerifiedKeys* verified_keys, bool* reached_normal_return, size_t* budgeted_out) const
 {
+    // Cleared here and set just before the normal return, so every early return below leaves it false.
+    if (reached_normal_return) *reached_normal_return = false;
+    if (budgeted_out) *budgeted_out = 0;
     if (size_t olga_bytes = IsOLGA(remaining_outputs); olga_bytes) {
         return {0, olga_bytes};
     }
@@ -1286,9 +1289,28 @@ std::pair<size_t, size_t> CScript::DatacarrierBytes(const size_t remaining_outpu
             }
         }
     }
+    if (reached_normal_return) *reached_normal_return = true;
+    if (budgeted_out) *budgeted_out = budgeted;
     // Knots #422 has no switch of its own; ours is -datacarrierunprovenkeys, on by default since its mainnet survey
     // found no false positive (decisions/0023, 0024 item 5); -corepolicy turns it off. With -datacarriersize=42 it
     // rejects multisig spends Knots (83) accepts. Knots #470's verified-key credit runs under the same switch.
+    return {(g_datacarrier_unproven_pubkeys ? UnprovenPubkeyBytes(*this, witness, verified_keys) : 0) + budgeted, counted};
+}
+
+std::pair<size_t, size_t> CScript::DatacarrierBytesReusing(const size_t remaining_outputs, const CScriptWitness* witness, const VerifiedKeys* verified_keys, const size_t counted, const size_t budgeted) const
+{
+    // The same early returns as DatacarrierBytes, which the verified keys cannot change. The caller only
+    // reuses counted for a script that reached DatacarrierBytes's normal return, so the dead-branch scan
+    // and the counting loop (which produce counted) are skipped and only the unproven-pubkey part is redone.
+    if (size_t olga_bytes = IsOLGA(remaining_outputs); olga_bytes) {
+        return {0, olga_bytes};
+    }
+    if (witness) {
+        if (uint32_t opnet_bytes = OPNetWitnessSize(*witness); opnet_bytes) {
+            return {0, opnet_bytes};
+        }
+    }
+    // Ours: the budgeted part (LN taproot revoke leaf) does not depend on the keys, so it is carried over as is.
     return {(g_datacarrier_unproven_pubkeys ? UnprovenPubkeyBytes(*this, witness, verified_keys) : 0) + budgeted, counted};
 }
 
