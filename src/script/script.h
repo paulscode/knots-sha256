@@ -224,6 +224,10 @@ public:
     explicit scriptnum_error(const std::string& str) : std::runtime_error(str) {}
 };
 
+/** Default for -datacarrierunprovenkeys: count multisig public keys no signature can prove as datacarrier bytes */
+static constexpr bool DEFAULT_DATACARRIER_UNPROVEN_PUBKEYS{true}; // decisions/0024 item 5, after its mainnet survey
+extern bool g_datacarrier_unproven_pubkeys;
+
 class CScriptNum
 {
 /**
@@ -401,6 +405,8 @@ using CScriptBase = prevector<36, uint8_t>;
 
 bool GetScriptOp(CScriptBase::const_iterator& pc, CScriptBase::const_iterator end, opcodetype& opcodeRet, std::vector<unsigned char>* pvchRet);
 
+struct CScriptWitness;
+
 /** Serialized script, used inside transaction inputs and outputs */
 class CScript : public CScriptBase
 {
@@ -566,8 +572,9 @@ public:
         return (size() > 0 && *begin() == OP_RETURN) || (size() > MAX_SCRIPT_SIZE);
     }
 
+    size_t OPNetWitnessSize(const CScriptWitness& witness) const;
     size_t IsOLGA(size_t remaining_outputs) const;
-    std::pair<size_t, size_t> DatacarrierBytes(size_t remaining_outputs) const;
+    std::pair<size_t, size_t> DatacarrierBytes(size_t remaining_outputs, const CScriptWitness* witness = nullptr) const;
 
     void clear()
     {
