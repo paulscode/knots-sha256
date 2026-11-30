@@ -29,6 +29,8 @@
 /* Copyright year */
 #define COPYRIGHT_YEAR @COPYRIGHT_YEAR@
 
+#cmakedefine ENABLE_POWER8 1
+
 /* Define if external signer support is enabled */
 #cmakedefine ENABLE_EXTERNAL_SIGNER 1
 
@@ -133,5 +135,8 @@
 
 /* Define if QR support should be compiled in */
 #cmakedefine USE_QRCODE 1
+
+/* Define if building embedded LevelDB */
+#cmakedefine EMBEDDED_LEVELDB 1
 
 #endif //BITCOIN_CONFIG_H
