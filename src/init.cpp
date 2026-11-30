@@ -1340,7 +1340,9 @@ bool AppInitParameterInteraction(const ArgsManager& args)
 
     g_reject_dead_branches = args.GetBoolArg("-rejectdeadbranches", g_reject_dead_branches);
 
-    nBytesPerSigOp = args.GetIntArg("-bytespersigop", nBytesPerSigOp);
+    if (auto err = args.AssignIntArgToVar("bytespersigop", nBytesPerSigOp); !err) {
+        return InitError(util::ErrorString(err));
+    }
     g_datacarrier_unproven_pubkeys = args.GetBoolArg("-datacarrierunprovenkeys", DEFAULT_DATACARRIER_UNPROVEN_PUBKEYS);
     nBytesPerSigOpStrict = args.GetIntArg("-bytespersigopstrict", nBytesPerSigOpStrict);
 
