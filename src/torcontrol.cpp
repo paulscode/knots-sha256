@@ -572,6 +572,7 @@ void TorController::auth_cb(TorControlConnection& _conn, const TorControlReply& 
 {
     if (reply.code == TOR_REPLY_OK) {
         LogDebug(BCLog::TOR, "Authentication successful");
+        m_reconnect_timeout = RECONNECT_TIMEOUT_START;
 
 #ifdef ENABLE_TOR_SUBPROCESS
         if (m_process) {
@@ -749,7 +750,6 @@ void TorController::protocolinfo_cb(TorControlConnection& _conn, const TorContro
 void TorController::connected_cb(TorControlConnection& _conn)
 {
     m_try_exec = false;
-    m_reconnect_timeout = RECONNECT_TIMEOUT_START;
     // First send a PROTOCOLINFO command to figure out what authentication is expected
     if (!_conn.Command("PROTOCOLINFO 1", std::bind_front(&TorController::protocolinfo_cb, this)))
         LogWarning("tor: Error sending initial protocolinfo command");
@@ -776,6 +776,7 @@ std::string TorController::LaunchTor()
     if (m_process) {
         try {
             m_process->kill();
+            m_process->wait();
         } catch (...) {
             // ignore any exceptions
         }
@@ -813,6 +814,7 @@ std::string TorController::LaunchTor()
     if (portline.compare(0, 5, "PORT=")) {
         LogDebug(BCLog::TOR, "tor: Unrecognized control port line in file");
         m_process->kill();
+        m_process->wait();
         delete m_process;
         m_process = nullptr;
         throw std::runtime_error("port line unrecognized");
@@ -834,6 +836,7 @@ void TorController::disconnected_cb(TorControlConnection& _conn)
 #ifdef ENABLE_TOR_SUBPROCESS
     if (m_try_exec && !m_execute.empty() && m_reconnect) {
         LogDebug(BCLog::TOR, "tor: Not connected to Tor control port %s, trying to launch via %s", m_current_tor_control_center, m_execute);
+        m_try_exec = false;
         try {
             const std::string port{LaunchTor()};
             m_current_tor_control_center = "127.0.0.1:" + port;
@@ -853,6 +856,18 @@ void TorController::disconnected_cb(TorControlConnection& _conn)
     _conn.Disconnect();
     m_current_tor_control_center = m_connect_tor_control_center;
     m_try_exec = true;  // if this fails
+#ifdef ENABLE_TOR_SUBPROCESS
+    if (m_process) {
+        try {
+            m_process->kill();
+            m_process->wait();
+        } catch (...) {
+            // ignore any exceptions
+        }
+        delete m_process;
+        m_process = nullptr;
+    }
+#endif
 
     m_interrupt.sleep_for(std::chrono::duration_cast<std::chrono::milliseconds>(m_reconnect_timeout));
     m_reconnect_timeout = std::min(m_reconnect_timeout * RECONNECT_TIMEOUT_EXP, RECONNECT_TIMEOUT_MAX);
